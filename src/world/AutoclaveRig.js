@@ -28,10 +28,16 @@ export class AutoclaveRig {
         ],
       },
     ];
+    this.valves = [
+      { id: "valve-1", type: "valve", x: 92, y: 255, width: 24, height: 24, label: "Valve V-1", angle: 0, active: false },
+      { id: "valve-2", type: "valve", x: 178, y: 255, width: 24, height: 24, label: "Valve V-2", angle: Math.PI / 2, active: true },
+      { id: "valve-3", type: "valve", x: 777, y: 245, width: 24, height: 24, label: "Valve V-3", angle: 0, active: false },
+      { id: "valve-4", type: "valve", x: 863, y: 245, width: 24, height: 24, label: "Valve V-4", angle: Math.PI / 2, active: true },
+    ];
   }
 
   getInteractables() {
-    return this.nodes;
+    return [...this.nodes, ...this.valves];
   }
 
   resolveCollisions(player, playerRadius) {
@@ -56,6 +62,9 @@ export class AutoclaveRig {
     this.#renderConduit(ctx, time);
     for (const node of this.nodes) {
       this.#renderNode(ctx, node, time);
+    }
+    for (const valve of this.valves) {
+      this.#renderValve(ctx, valve, time);
     }
   }
 
@@ -134,6 +143,49 @@ export class AutoclaveRig {
     ctx.font = "11px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(node.label, 0, node.height / 2 + 16);
+
+    ctx.restore();
+  }
+
+  #renderValve(ctx, valve, time) {
+    ctx.save();
+    ctx.translate(valve.x, valve.y);
+
+    // Valve stem
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(-3, 6, 6, 10);
+
+    // Rotating wheel
+    ctx.save();
+    ctx.rotate(valve.angle);
+    ctx.strokeStyle = valve.active ? "#5eead4" : "#94a3b8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Cross spokes
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(9, 0);
+    ctx.moveTo(0, -9);
+    ctx.lineTo(0, 9);
+    ctx.stroke();
+    ctx.restore();
+
+    // Rising steam puffs when active
+    if (valve.active) {
+      for (let i = 0; i < 3; i++) {
+        const phase = (time * 1.4 + i * 0.33) % 1;
+        const py = -12 - phase * 22;
+        const px = Math.sin(time * 3 + i * 2) * 4;
+        ctx.fillStyle = `rgba(226, 242, 245, ${(1 - phase) * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 3 + phase * 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     ctx.restore();
   }

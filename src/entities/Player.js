@@ -99,7 +99,13 @@ export class Player {
   }
 
   #interactWith(target) {
-    if ("active" in target) {
+    if (target.type === "valve") {
+      target.angle = (target.angle + Math.PI / 2) % (Math.PI * 2);
+      target.active = !target.active;
+      const deg = Math.round((target.angle * 180) / Math.PI);
+      const status = target.active ? "open" : "closed";
+      this.interactionMessage = `${target.label}: ${status} (${deg}°)`;
+    } else if ("active" in target) {
       target.active = !target.active;
       const status = target.active ? "activated" : "standby";
       this.interactionMessage = `${target.label}: ${status}`;
