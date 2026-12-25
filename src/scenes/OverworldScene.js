@@ -30,6 +30,7 @@ export class OverworldScene {
     this.gameState.elapsedTime += dt;
     this.gameState.chronographBeat = (this.gameState.elapsedTime * 1.2) % 4;
 
+    this.cove.update(dt);
     this.player.update(dt, this.input, this.cove.autoclaveStations);
     this.cove.resolveCollisions(this.gameState.player);
   }

@@ -48,6 +48,10 @@ export class TidepoolCove {
     ];
   }
 
+  update(dt) {
+    this.autoclaveRig.update(dt);
+  }
+
   resolveCollisions(player) {
     const playerRadius = Math.min(player.width, player.height) * 0.42;
 

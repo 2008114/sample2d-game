@@ -9,6 +9,8 @@ export class AutoclaveRig {
         height: 46,
         label: "Autoclave A-1",
         active: true,
+        pressure: 45,
+        valveIds: ["valve-1", "valve-2"],
         trays: [
           { id: "A-1a", sealed: true },
           { id: "A-1b", sealed: true },
@@ -22,6 +24,8 @@ export class AutoclaveRig {
         height: 46,
         label: "Autoclave B-2",
         active: true,
+        pressure: 45,
+        valveIds: ["valve-3", "valve-4"],
         trays: [
           { id: "B-2a", sealed: true },
           { id: "B-2b", sealed: false },
@@ -38,6 +42,33 @@ export class AutoclaveRig {
 
   getInteractables() {
     return [...this.nodes, ...this.valves];
+  }
+
+  update(dt) {
+    for (const node of this.nodes) {
+      let delta = 0;
+
+      if (node.active) {
+        for (const vid of node.valveIds) {
+          const valve = this.valves.find((v) => v.id === vid);
+          if (!valve) continue;
+          // Open valves vent pressure; closed valves build pressure
+          delta += valve.active ? -10 : 8;
+        }
+      } else {
+        delta = -3;
+      }
+
+      node.pressure = Math.max(0, Math.min(100, node.pressure + delta * dt));
+    }
+
+    // Equalize pressure slightly between connected active nodes
+    const [a, b] = this.nodes;
+    if (a.active && b.active) {
+      const diff = (a.pressure - b.pressure) * 0.25 * dt;
+      a.pressure = Math.max(0, Math.min(100, a.pressure - diff));
+      b.pressure = Math.max(0, Math.min(100, b.pressure + diff));
+    }
   }
 
   resolveCollisions(player, playerRadius) {
@@ -138,11 +169,24 @@ export class AutoclaveRig {
       ctx.fillRect(19, ty + 4, 3, 4);
     });
 
-    // Label
+    // Label & pressure readout
     ctx.fillStyle = "#e6eef2";
     ctx.font = "11px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(node.label, 0, node.height / 2 + 16);
+
+    // Pressure bar
+    const barW = 54;
+    const barH = 6;
+    const ratio = node.pressure / 100;
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(-barW / 2, node.height / 2 + 22, barW, barH);
+    ctx.fillStyle = ratio > 0.8 ? "#f87171" : ratio > 0.4 ? "#5eead4" : "#fbbf24";
+    ctx.fillRect(-barW / 2, node.height / 2 + 22, barW * ratio, barH);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "10px 'Segoe UI', sans-serif";
+    ctx.fillText(`${Math.round(node.pressure)} PSI`, 0, node.height / 2 + 40);
 
     ctx.restore();
   }
