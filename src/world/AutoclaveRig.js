@@ -16,6 +16,7 @@ export class AutoclaveRig {
         active: true,
         pressure: 45,
         valveIds: ["valve-1", "valve-2"],
+        completionFlash: 0,
         trays: [
           { id: "A-1a", sealed: true, sterilization: 0, sterilized: false },
           { id: "A-1b", sealed: true, sterilization: 0, sterilized: false },
@@ -31,6 +32,7 @@ export class AutoclaveRig {
         active: true,
         pressure: 45,
         valveIds: ["valve-3", "valve-4"],
+        completionFlash: 0,
         trays: [
           { id: "B-2a", sealed: true, sterilization: 0, sterilized: false },
           { id: "B-2b", sealed: false, sterilization: 0, sterilized: false },
@@ -42,7 +44,8 @@ export class AutoclaveRig {
       { id: "valve-2", type: "valve", x: 178, y: 255, width: 24, height: 24, label: "Valve V-2", angle: Math.PI / 2, active: true },
       { id: "valve-3", type: "valve", x: 777, y: 245, width: 24, height: 24, label: "Valve V-3", angle: 0, active: false },
       { id: "valve-4", type: "valve", x: 863, y: 245, width: 24, height: 24, label: "Valve V-4", angle: Math.PI / 2, active: true },
-    ];
+    this.completionBanner = "";
+    this.completionBannerTimer = 0;
   }
 
   getPressureStatus(pressure) {
@@ -56,7 +59,18 @@ export class AutoclaveRig {
   }
 
   update(dt) {
+    if (this.completionBannerTimer > 0) {
+      this.completionBannerTimer = Math.max(0, this.completionBannerTimer - dt);
+      if (this.completionBannerTimer === 0) {
+        this.completionBanner = "";
+      }
+    }
+
     for (const node of this.nodes) {
+      if (node.completionFlash > 0) {
+        node.completionFlash = Math.max(0, node.completionFlash - dt);
+      }
+
       let delta = 0;
 
       if (node.active) {
@@ -79,6 +93,9 @@ export class AutoclaveRig {
             tray.sterilization = Math.min(100, tray.sterilization + 18 * dt);
             if (tray.sterilization >= 100) {
               tray.sterilized = true;
+              node.completionFlash = 1.2;
+              this.completionBanner = `Tray ${tray.id} Sterilized!`;
+              this.completionBannerTimer = 2.5;
             }
           }
         }
@@ -119,6 +136,20 @@ export class AutoclaveRig {
     }
     for (const valve of this.valves) {
       this.#renderValve(ctx, valve, time);
+    }
+
+    if (this.completionBanner) {
+      ctx.save();
+      ctx.fillStyle = "rgba(13, 15, 20, 0.85)";
+      ctx.fillRect(360, 62, 240, 28);
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(360, 62, 240, 28);
+      ctx.fillStyle = "#6ee7b7";
+      ctx.font = "bold 13px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(this.completionBanner, 480, 81);
+      ctx.restore();
     }
   }
 
@@ -247,10 +278,44 @@ export class AutoclaveRig {
     ctx.fillRect(barX + barW * (PRESSURE_LIMITS.MIN_SAFE / 100), barY - 1, 1.5, barH + 2);
     ctx.fillRect(barX + barW * (PRESSURE_LIMITS.MAX_SAFE / 100), barY - 1, 1.5, barH + 2);
 
+    // Completion flash ring
+    if (node.completionFlash > 0) {
+      ctx.strokeStyle = `rgba(52, 211, 153, ${node.completionFlash * 0.8})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(
+        -node.width / 2 - 5,
+        -node.height / 2 - 5,
+        node.width + 10,
+        node.height + 10
+      );
+    }
+
     // PSI & status badge
     ctx.fillStyle = statusColor;
     ctx.font = "bold 10px 'Segoe UI', sans-serif";
     ctx.fillText(`${Math.round(node.pressure)} PSI · ${status}`, 0, node.height / 2 + 40);
+
+    // Sterilization progress & timer
+    const sealedTrays = node.trays.filter((t) => t.sealed);
+    const doneCount = sealedTrays.filter((t) => t.sterilized).length;
+    const activeTray = sealedTrays.find((t) => !t.sterilized);
+
+    if (sealedTrays.length > 0) {
+      ctx.font = "10px 'Segoe UI', sans-serif";
+      if (doneCount === sealedTrays.length) {
+        ctx.fillStyle = "#34d399";
+        ctx.fillText(`Sterilized ${doneCount}/${sealedTrays.length} ✓`, 0, node.height / 2 + 53);
+      } else if (activeTray) {
+        const pct = Math.round(activeTray.sterilization);
+        const remSec = ((100 - activeTray.sterilization) / 18).toFixed(1);
+        ctx.fillStyle = status === "SAFE" && node.active ? "#9fd3c7" : "#94a3b8";
+        ctx.fillText(
+          `${activeTray.id}: ${pct}% (${remSec}s)`,
+          0,
+          node.height / 2 + 53
+        );
+      }
+    }
 
     ctx.restore();
   }
