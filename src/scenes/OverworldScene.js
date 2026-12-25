@@ -8,7 +8,15 @@ export class OverworldScene {
     this.input = input;
     this.sceneManager = sceneManager;
     this.cove = new TidepoolCove(960, 540);
-    this.player = new Player(this.gameState.player);
+    this.player = new Player(this.gameState.player, () => {
+      this.gameState.roomFriction =
+        this.gameState.roomFriction === RoomFriction.HIGH
+          ? RoomFriction.ZERO
+          : RoomFriction.HIGH;
+      return this.gameState.roomFriction === RoomFriction.ZERO
+        ? "ZERO-FRICTION"
+        : "HIGH-FRICTION";
+    });
   }
 
   enter() {
@@ -51,7 +59,7 @@ export class OverworldScene {
     const { width, height } = ctx.canvas;
 
     // Sheltered cove tidepool environment
-    this.cove.render(ctx, this.gameState.elapsedTime);
+    this.cove.render(ctx, this.gameState.elapsedTime, this.gameState.roomFriction);
 
     // Player
     this.player.render(ctx);

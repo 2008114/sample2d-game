@@ -5,7 +5,16 @@ export class TidepoolCove {
     this.width = width;
     this.height = height;
     this.autoclaveRig = new AutoclaveRig();
-    this.autoclaveStations = this.autoclaveRig.getInteractables();
+    this.frictionSwitch = {
+      id: "friction-switch",
+      type: "friction-switch",
+      x: 480,
+      y: 145,
+      width: 38,
+      height: 32,
+      label: "Friction Switch",
+    };
+    this.autoclaveStations = [...this.autoclaveRig.getInteractables(), this.frictionSwitch];
 
     // Shallow tidepools (wadeable)
     this.shallowPools = [
@@ -80,12 +89,50 @@ export class TidepoolCove {
     this.autoclaveRig.resolveCollisions(player, playerRadius);
   }
 
-  render(ctx, time) {
+  render(ctx, time, roomFriction = "HIGH_FRICTION") {
     this.#renderCoveBase(ctx, time);
     this.#renderShallowPools(ctx, time);
     this.#renderDecorations(ctx, time);
     this.#renderRocks(ctx, time);
+    this.#renderFrictionSwitch(ctx, roomFriction);
     this.autoclaveRig.render(ctx, time);
+  }
+
+  #renderFrictionSwitch(ctx, roomFriction) {
+    const sw = this.frictionSwitch;
+    const isZero = roomFriction === "ZERO_FRICTION";
+
+    ctx.save();
+    ctx.translate(sw.x, sw.y);
+
+    // Pedestal base
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(-sw.width / 2, -sw.height / 2, sw.width, sw.height);
+    ctx.strokeStyle = isZero ? "#5eead4" : "#fbbf24";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-sw.width / 2, -sw.height / 2, sw.width, sw.height);
+
+    // Lever arm
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.lineTo(isZero ? 10 : -10, -10);
+    ctx.stroke();
+
+    // Indicator light
+    ctx.fillStyle = isZero ? "#5eead4" : "#fbbf24";
+    ctx.beginPath();
+    ctx.arc(isZero ? 10 : -10, -10, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = "#e6eef2";
+    ctx.font = "10px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(isZero ? "ZERO-FRICTION" : "HIGH-FRICTION", 0, sw.height / 2 + 14);
+
+    ctx.restore();
   }
 
   #renderCoveBase(ctx, time) {

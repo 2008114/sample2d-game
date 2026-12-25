@@ -1,8 +1,9 @@
 import { RoomFriction } from "../engine/GameState.js";
 
 export class Player {
-  constructor(state) {
+  constructor(state, onToggleFriction = null) {
     this.state = state;
+    this.onToggleFriction = onToggleFriction;
     this.animTime = 0;
     this.isMoving = false;
     this.interactRange = 64;
@@ -138,7 +139,10 @@ export class Player {
   }
 
   #interactWith(target) {
-    if (target.type === "valve") {
+    if (target.type === "friction-switch") {
+      const next = this.onToggleFriction ? this.onToggleFriction() : "TOGGLED";
+      this.interactionMessage = `Room State: ${next}`;
+    } else if (target.type === "valve") {
       target.angle = (target.angle + Math.PI / 2) % (Math.PI * 2);
       target.active = !target.active;
       const deg = Math.round((target.angle * 180) / Math.PI);
