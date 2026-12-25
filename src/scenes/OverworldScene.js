@@ -1,5 +1,6 @@
 import { GameMode } from "../engine/GameState.js";
 import { TidepoolCove } from "../world/TidepoolCove.js";
+import { Player } from "../entities/Player.js";
 
 export class OverworldScene {
   constructor({ gameState, input, sceneManager }) {
@@ -7,6 +8,7 @@ export class OverworldScene {
     this.input = input;
     this.sceneManager = sceneManager;
     this.cove = new TidepoolCove(960, 540);
+    this.player = new Player(this.gameState.player);
   }
 
   enter() {
@@ -28,36 +30,8 @@ export class OverworldScene {
     this.gameState.elapsedTime += dt;
     this.gameState.chronographBeat = (this.gameState.elapsedTime * 1.2) % 4;
 
-    const player = this.gameState.player;
-    let dx = 0;
-    let dy = 0;
-
-    if (this.input.isDown("KeyW") || this.input.isDown("ArrowUp")) dy -= 1;
-    if (this.input.isDown("KeyS") || this.input.isDown("ArrowDown")) dy += 1;
-    if (this.input.isDown("KeyA") || this.input.isDown("ArrowLeft")) dx -= 1;
-    if (this.input.isDown("KeyD") || this.input.isDown("ArrowRight")) dx += 1;
-
-    if (dx !== 0 || dy !== 0) {
-      const len = Math.hypot(dx, dy);
-      dx /= len;
-      dy /= len;
-
-      if (Math.abs(dx) > Math.abs(dy)) {
-        player.facing = dx > 0 ? "right" : "left";
-      } else {
-        player.facing = dy > 0 ? "down" : "up";
-      }
-
-      player.x += dx * player.speed * dt;
-      player.y += dy * player.speed * dt;
-
-      // Keep player inside the sheltered cove bounds
-      const margin = 32;
-      player.x = Math.max(margin, Math.min(960 - margin, player.x));
-      player.y = Math.max(96, Math.min(540 - margin, player.y));
-
-      this.cove.resolveCollisions(player);
-    }
+    this.player.update(dt, this.input, this.cove.autoclaveStations);
+    this.cove.resolveCollisions(this.gameState.player);
   }
 
   render(ctx) {
@@ -67,20 +41,7 @@ export class OverworldScene {
     this.cove.render(ctx, this.gameState.elapsedTime);
 
     // Player
-    const p = this.gameState.player;
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
-    ctx.beginPath();
-    ctx.ellipse(0, p.height / 2 - 2, 13, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#e87a5d";
-    ctx.fillRect(-p.width / 2, -p.height / 2, p.width, p.height);
-    ctx.strokeStyle = "#f5ebd6";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-p.width / 2, -p.height / 2, p.width, p.height);
-    ctx.restore();
+    this.player.render(ctx);
 
     // Minimal HUD
     ctx.fillStyle = "rgba(13, 15, 20, 0.72)";

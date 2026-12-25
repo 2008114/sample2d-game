@@ -1,0 +1,156 @@
+export class Player {
+  constructor(state) {
+    this.state = state;
+    this.animTime = 0;
+    this.isMoving = false;
+    this.interactRange = 64;
+    this.activePrompt = null;
+    this.interactionMessage = "";
+    this.interactionTimer = 0;
+  }
+
+  update(dt, input, interactables = []) {
+    this.animTime += dt;
+
+    if (this.interactionTimer > 0) {
+      this.interactionTimer = Math.max(0, this.interactionTimer - dt);
+      if (this.interactionTimer === 0) {
+        this.interactionMessage = "";
+      }
+    }
+
+    let dx = 0;
+    let dy = 0;
+
+    if (input.isDown("KeyW") || input.isDown("ArrowUp")) dy -= 1;
+    if (input.isDown("KeyS") || input.isDown("ArrowDown")) dy += 1;
+    if (input.isDown("KeyA") || input.isDown("ArrowLeft")) dx -= 1;
+    if (input.isDown("KeyD") || input.isDown("ArrowRight")) dx += 1;
+
+    this.isMoving = dx !== 0 || dy !== 0;
+
+    if (this.isMoving) {
+      const len = Math.hypot(dx, dy);
+      dx /= len;
+      dy /= len;
+
+      if (Math.abs(dx) > Math.abs(dy)) {
+        this.state.facing = dx > 0 ? "right" : "left";
+      } else {
+        this.state.facing = dy > 0 ? "down" : "up";
+      }
+
+      this.state.x += dx * this.state.speed * dt;
+      this.state.y += dy * this.state.speed * dt;
+
+      // Keep player inside the sheltered cove bounds
+      const margin = 32;
+      this.state.x = Math.max(margin, Math.min(960 - margin, this.state.x));
+      this.state.y = Math.max(96, Math.min(540 - margin, this.state.y));
+    }
+
+    // Find nearest interactable in range
+    this.activePrompt = this.#findNearestInteractable(interactables);
+
+    // Handle interaction input
+    if (this.activePrompt && (input.wasPressed("KeyE") || input.wasPressed("Space"))) {
+      this.#interactWith(this.activePrompt);
+    }
+  }
+
+  #findNearestInteractable(interactables) {
+    let nearest = null;
+    let bestDist = this.interactRange;
+
+    for (const item of interactables) {
+      const dist = Math.hypot(this.state.x - item.x, this.state.y - item.y);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        nearest = item;
+      }
+    }
+
+    return nearest;
+  }
+
+  #interactWith(target) {
+    if ("active" in target) {
+      target.active = !target.active;
+      const status = target.active ? "activated" : "standby";
+      this.interactionMessage = `${target.label}: ${status}`;
+    } else {
+      this.interactionMessage = `Inspected ${target.label}`;
+    }
+    this.interactionTimer = 2.5;
+  }
+
+  render(ctx) {
+    const p = this.state;
+
+    // Idle breathing vs. walk bobbing
+    const idleBob = this.isMoving ? 0 : Math.sin(this.animTime * 3.2) * 1.5;
+    const walkBob = this.isMoving ? Math.abs(Math.sin(this.animTime * 11)) * 3 : 0;
+    const scaleY = this.isMoving ? 1 : 1 + Math.sin(this.animTime * 3.2) * 0.03;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, p.height / 2 - 2, 13, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body with idle/walk animation
+    ctx.translate(0, idleBob - walkBob);
+    ctx.scale(1, scaleY);
+
+    ctx.fillStyle = "#e87a5d";
+    ctx.fillRect(-p.width / 2, -p.height / 2, p.width, p.height);
+    ctx.strokeStyle = "#f5ebd6";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-p.width / 2, -p.height / 2, p.width, p.height);
+
+    // Facing indicator (visor/eyes)
+    ctx.fillStyle = "#1b222c";
+    let eyeX = 0;
+    let eyeY = -6;
+    if (p.facing === "left") eyeX = -6;
+    else if (p.facing === "right") eyeX = 6;
+    else if (p.facing === "up") eyeY = -12;
+
+    if (p.facing !== "up") {
+      ctx.fillRect(eyeX - 5, eyeY, 4, 4);
+      ctx.fillRect(eyeX + 2, eyeY, 4, 4);
+    }
+
+    ctx.restore();
+
+    // Interaction prompt above nearby object
+    if (this.activePrompt) {
+      ctx.save();
+      ctx.fillStyle = "rgba(13, 15, 20, 0.82)";
+      ctx.fillRect(this.activePrompt.x - 44, this.activePrompt.y - 48, 88, 22);
+      ctx.strokeStyle = "#9fd3c7";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(this.activePrompt.x - 44, this.activePrompt.y - 48, 88, 22);
+      ctx.fillStyle = "#f5ebd6";
+      ctx.font = "11px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("[E] Interact", this.activePrompt.x, this.activePrompt.y - 33);
+      ctx.restore();
+    }
+
+    // Brief interaction feedback banner
+    if (this.interactionMessage) {
+      ctx.save();
+      ctx.fillStyle = "rgba(13, 15, 20, 0.82)";
+      ctx.fillRect(340, 24, 280, 30);
+      ctx.fillStyle = "#9fd3c7";
+      ctx.font = "13px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(this.interactionMessage, 480, 44);
+      ctx.restore();
+    }
+  }
+}
