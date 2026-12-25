@@ -138,6 +138,43 @@ export class TidepoolCove {
         // Recedes and swells: when < 14px, pathway is passable
         const swell = 0.5 + 0.5 * Math.sin(eddy.phase);
         eddy.effectiveRadius = eddy.baseRadius * (0.35 + 0.65 * swell);
+
+        // Collision detection with rocks & autoclave nodes
+        for (const rock of this.rocks) {
+          const dx = eddy.x - rock.x;
+          const dy = eddy.y - rock.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = eddy.effectiveRadius + rock.radius;
+          if (dist < minDist && dist > 0.0001) {
+            const push = minDist - dist;
+            eddy.x += (dx / dist) * push;
+            eddy.y += (dy / dist) * push;
+          }
+        }
+        for (const node of this.autoclaveRig.nodes) {
+          const halfW = node.width / 2;
+          const halfH = node.height / 2;
+          const cx = Math.max(node.x - halfW, Math.min(eddy.x, node.x + halfW));
+          const cy = Math.max(node.y - halfH, Math.min(eddy.y, node.y + halfH));
+          const dx = eddy.x - cx;
+          const dy = eddy.y - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist < eddy.effectiveRadius && dist > 0.0001) {
+            const push = eddy.effectiveRadius - dist;
+            eddy.x += (dx / dist) * push;
+            eddy.y += (dy / dist) * push;
+          }
+        }
+      }
+
+      // Update pathway blocked status
+      for (const p of this.pathways) {
+        p.blocked = this.moonTideEddies.some((eddy) => {
+          if (eddy.effectiveRadius <= 14) return false;
+          const cx = Math.max(p.x, Math.min(eddy.x, p.x + p.width));
+          const cy = Math.max(p.y, Math.min(eddy.y, p.y + p.height));
+          return Math.hypot(eddy.x - cx, eddy.y - cy) <= eddy.effectiveRadius;
+        });
       }
     }
 
@@ -230,9 +267,9 @@ export class TidepoolCove {
       ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
       ctx.fillRect(p.x + 3, p.y + 4, p.width, p.height);
 
-      ctx.fillStyle = "#5c5346";
+      ctx.fillStyle = p.blocked ? "#3b4252" : "#5c5346";
       ctx.fillRect(p.x, p.y, p.width, p.height);
-      ctx.strokeStyle = "#8c7f6a";
+      ctx.strokeStyle = p.blocked ? "#38bdf8" : "#8c7f6a";
       ctx.lineWidth = 2;
       ctx.strokeRect(p.x, p.y, p.width, p.height);
       ctx.restore();
