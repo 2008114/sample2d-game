@@ -42,6 +42,49 @@ export class TidepoolCove {
       { x: 745, y: 420, radius: 32, submerged: true, moss: false },
     ];
 
+    // Moving receding moon-tide eddies along designated pathways
+    this.moonTideEddies = [
+      {
+        x: 310,
+        y: 295,
+        x1: 205,
+        y1: 295,
+        x2: 415,
+        y2: 295,
+        t: 0.2,
+        speed: 0.28,
+        baseRadius: 28,
+        effectiveRadius: 28,
+        phase: 0,
+      },
+      {
+        x: 650,
+        y: 295,
+        x1: 545,
+        y1: 295,
+        x2: 755,
+        y2: 295,
+        t: 0.7,
+        speed: 0.25,
+        baseRadius: 28,
+        effectiveRadius: 28,
+        phase: 1.8,
+      },
+      {
+        x: 480,
+        y: 225,
+        x1: 480,
+        y1: 180,
+        x2: 480,
+        y2: 280,
+        t: 0.5,
+        speed: 0.32,
+        baseRadius: 24,
+        effectiveRadius: 24,
+        phase: 3.1,
+      },
+    ];
+
     // Background decorations (kelp, starfish, shells, pebbles)
     this.kelp = [
       { x: 95, y: 190, height: 34, phase: 0.2 },
@@ -85,6 +128,19 @@ export class TidepoolCove {
   update(dt, roomFriction = "HIGH_FRICTION") {
     this.autoclaveRig.update(dt);
 
+    if (this.moonTideEddiesActive) {
+      for (const eddy of this.moonTideEddies) {
+        eddy.t = (eddy.t + eddy.speed * dt) % 2;
+        const pingPong = eddy.t <= 1 ? eddy.t : 2 - eddy.t;
+        eddy.x = eddy.x1 + (eddy.x2 - eddy.x1) * pingPong;
+        eddy.y = eddy.y1 + (eddy.y2 - eddy.y1) * pingPong;
+        eddy.phase += dt * 1.8;
+        // Recedes and swells: when < 14px, pathway is passable
+        const swell = 0.5 + 0.5 * Math.sin(eddy.phase);
+        eddy.effectiveRadius = eddy.baseRadius * (0.35 + 0.65 * swell);
+      }
+    }
+
     if (roomFriction === "ZERO_FRICTION") {
       for (const sf of this.starfish) {
         sf.rotation += 0.45 * dt;
@@ -111,6 +167,21 @@ export class TidepoolCove {
       }
     }
 
+    if (this.moonTideEddiesActive) {
+      for (const eddy of this.moonTideEddies) {
+        if (eddy.effectiveRadius <= 14) continue; // Receded: route accessible
+        const dx = player.x - eddy.x;
+        const dy = player.y - eddy.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = playerRadius + eddy.effectiveRadius;
+        if (dist < minDist && dist > 0.0001) {
+          const push = minDist - dist;
+          player.x += (dx / dist) * push;
+          player.y += (dy / dist) * push;
+        }
+      }
+    }
+
     this.autoclaveRig.resolveCollisions(player, playerRadius);
   }
 
@@ -121,7 +192,36 @@ export class TidepoolCove {
     this.#renderDecorations(ctx, time);
     this.#renderRocks(ctx, time);
     this.#renderFrictionSwitch(ctx, roomFriction);
+    if (this.moonTideEddiesActive) {
+      this.#renderMoonTideEddies(ctx, time);
+    }
     this.autoclaveRig.render(ctx, time);
+  }
+
+  #renderMoonTideEddies(ctx, time) {
+    for (const eddy of this.moonTideEddies) {
+      const r = eddy.effectiveRadius;
+      const blocking = r > 14;
+      ctx.save();
+      ctx.translate(eddy.x, eddy.y);
+
+      ctx.fillStyle = blocking
+        ? "rgba(56, 189, 248, 0.28)"
+        : "rgba(56, 189, 248, 0.12)";
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = blocking ? "#38bdf8" : "rgba(125, 211, 252, 0.45)";
+      ctx.lineWidth = blocking ? 2.5 : 1.5;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -time * 30;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
   }
 
   #renderPathways(ctx) {
