@@ -12,8 +12,9 @@ export class Player {
     this.interactionTimer = 0;
   }
 
-  update(dt, input, interactables = [], roomFriction = RoomFriction.HIGH) {
+  update(dt, input, interactables = [], roomFriction = RoomFriction.HIGH, surface = "sand") {
     this.animTime += dt;
+    this.surface = surface;
 
     if (this.interactionTimer > 0) {
       this.interactionTimer = Math.max(0, this.interactionTimer - dt);
@@ -44,10 +45,13 @@ export class Player {
       }
     }
 
-    if (roomFriction === RoomFriction.ZERO) {
+    const surfaceSpeedMult =
+      surface === "pathway" ? 1.2 : surface === "tidepool" ? 0.72 : 1.0;
+
+    if (roomFriction === RoomFriction.ZERO && surface !== "pathway") {
       // Zero-friction: momentum-based gliding
-      const accel = 420;
-      const maxSpeed = 260;
+      const accel = 420 * surfaceSpeedMult;
+      const maxSpeed = 260 * surfaceSpeedMult;
       this.state.vx += dx * accel * dt;
       this.state.vy += dy * accel * dt;
 
@@ -64,9 +68,10 @@ export class Player {
       this.state.x += this.state.vx * dt;
       this.state.y += this.state.vy * dt;
     } else {
-      // High-friction: crisp, immediate stop
-      this.state.vx = dx * this.state.speed;
-      this.state.vy = dy * this.state.speed;
+      // High-friction (or high-grip pathway): crisp, immediate stop
+      const moveSpeed = this.state.speed * surfaceSpeedMult;
+      this.state.vx = dx * moveSpeed;
+      this.state.vy = dy * moveSpeed;
       this.state.x += this.state.vx * dt;
       this.state.y += this.state.vy * dt;
     }
@@ -169,11 +174,20 @@ export class Player {
     ctx.save();
     ctx.translate(p.x, p.y);
 
-    // Ground shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
-    ctx.beginPath();
-    ctx.ellipse(0, p.height / 2 - 2, 13, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Ground shadow (or water ripple when wading in tidepool)
+    if (this.surface === "tidepool") {
+      const ripple = (Math.sin(this.animTime * 6) + 1) * 0.5;
+      ctx.strokeStyle = `rgba(186, 245, 240, ${0.35 + ripple * 0.25})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, p.height / 2 - 2, 15 + ripple * 4, 7 + ripple * 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(0, p.height / 2 - 2, 13, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Body with idle/walk animation
     ctx.translate(0, idleBob - walkBob);

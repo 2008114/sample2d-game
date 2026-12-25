@@ -46,11 +46,16 @@ export class OverworldScene {
     this.gameState.chronographBeat = (this.gameState.elapsedTime * 1.2) % 4;
 
     this.cove.update(dt, this.gameState.roomFriction);
+    const surface = this.cove.getSurfaceAt(
+      this.gameState.player.x,
+      this.gameState.player.y
+    );
     this.player.update(
       dt,
       this.input,
       this.cove.autoclaveStations,
-      this.gameState.roomFriction
+      this.gameState.roomFriction,
+      surface
     );
     this.cove.resolveCollisions(this.gameState.player);
   }

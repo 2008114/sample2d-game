@@ -16,7 +16,14 @@ export class TidepoolCove {
     };
     this.autoclaveStations = [...this.autoclaveRig.getInteractables(), this.frictionSwitch];
 
-    // Shallow tidepools (wadeable)
+    // Raised stone/wooden pathways & platforms (high-grip, 1.2x speed)
+    this.pathways = [
+      { x: 185, y: 278, width: 250, height: 34 }, // Left boardwalk toward Autoclave A-1
+      { x: 525, y: 278, width: 250, height: 34 }, // Right boardwalk toward Autoclave B-2
+      { x: 462, y: 165, width: 36, height: 130 }, // North path to Friction Switch
+    ];
+
+    // Shallow tidepools (wadeable, 0.72x speed)
     this.shallowPools = [
       { x: 250, y: 240, rx: 125, ry: 78, depth: 0.45, phase: 0.0 },
       { x: 640, y: 215, rx: 140, ry: 85, depth: 0.5, phase: 1.7 },
@@ -57,6 +64,22 @@ export class TidepoolCove {
     ];
   }
 
+  getSurfaceAt(x, y) {
+    for (const p of this.pathways) {
+      if (x >= p.x && x <= p.x + p.width && y >= p.y && y <= p.y + p.height) {
+        return "pathway";
+      }
+    }
+    for (const pool of this.shallowPools) {
+      const nx = (x - pool.x) / pool.rx;
+      const ny = (y - pool.y) / pool.ry;
+      if (nx * nx + ny * ny <= 1) {
+        return "tidepool";
+      }
+    }
+    return "sand";
+  }
+
   update(dt, roomFriction = "HIGH_FRICTION") {
     this.autoclaveRig.update(dt);
 
@@ -92,10 +115,26 @@ export class TidepoolCove {
   render(ctx, time, roomFriction = "HIGH_FRICTION") {
     this.#renderCoveBase(ctx, time);
     this.#renderShallowPools(ctx, time);
+    this.#renderPathways(ctx, time);
     this.#renderDecorations(ctx, time);
     this.#renderRocks(ctx, time);
     this.#renderFrictionSwitch(ctx, roomFriction);
     this.autoclaveRig.render(ctx, time);
+  }
+
+  #renderPathways(ctx) {
+    for (const p of this.pathways) {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+      ctx.fillRect(p.x + 3, p.y + 4, p.width, p.height);
+
+      ctx.fillStyle = "#5c5346";
+      ctx.fillRect(p.x, p.y, p.width, p.height);
+      ctx.strokeStyle = "#8c7f6a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(p.x, p.y, p.width, p.height);
+      ctx.restore();
+    }
   }
 
   #renderFrictionSwitch(ctx, roomFriction) {
