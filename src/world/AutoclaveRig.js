@@ -54,6 +54,15 @@ export class AutoclaveRig {
     return "SAFE";
   }
 
+  isAllSealedTraysSterilized() {
+    const sealed = this.nodes.flatMap((n) => n.trays.filter((t) => t.sealed));
+    return sealed.length > 0 && sealed.every((t) => t.sterilized);
+  }
+
+  areAllNodesSafe() {
+    return this.nodes.every((n) => this.getPressureStatus(n.pressure) === "SAFE");
+  }
+
   getInteractables() {
     return [...this.nodes, ...this.valves];
   }

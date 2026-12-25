@@ -10,6 +10,7 @@ export class OverworldScene {
     this.sceneManager = sceneManager;
     this.cove = new TidepoolCove(960, 540);
     this.hud = new Hud();
+    this.levelComplete = false;
     this.player = new Player(this.gameState.player, () => {
       this.gameState.roomFriction =
         this.gameState.roomFriction === RoomFriction.HIGH
@@ -26,6 +27,13 @@ export class OverworldScene {
   }
 
   update(dt) {
+    if (this.levelComplete && this.input.wasPressed("KeyR")) {
+      this.cove = new TidepoolCove(960, 540);
+      this.gameState.resetForNewGame();
+      this.levelComplete = false;
+      return;
+    }
+
     if (this.input.wasPressed("Escape")) {
       const next =
         this.gameState.mode === GameMode.PLAYING ? GameMode.PAUSED : GameMode.PLAYING;
@@ -60,6 +68,14 @@ export class OverworldScene {
       surface
     );
     this.cove.resolveCollisions(this.gameState.player);
+
+    if (
+      !this.levelComplete &&
+      this.cove.autoclaveRig.isAllSealedTraysSterilized() &&
+      this.cove.autoclaveRig.areAllNodesSafe()
+    ) {
+      this.levelComplete = true;
+    }
   }
 
   render(ctx) {
@@ -73,6 +89,27 @@ export class OverworldScene {
 
     // HUD
     this.hud.render(ctx, { gameState: this.gameState, cove: this.cove });
+
+    if (this.levelComplete) {
+      ctx.fillStyle = "rgba(10, 14, 18, 0.72)";
+      ctx.fillRect(260, 190, 440, 130);
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(260, 190, 440, 130);
+
+      ctx.fillStyle = "#6ee7b7";
+      ctx.font = "bold 26px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText("LEVEL 1 COMPLETE", width / 2, 236);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "14px 'Segoe UI', sans-serif";
+      ctx.fillText("All sealed trays sterilized at safe pressure!", width / 2, 266);
+
+      ctx.fillStyle = "#9fd3c7";
+      ctx.font = "13px 'Segoe UI', sans-serif";
+      ctx.fillText("Press R to Replay Level 1", width / 2, 296);
+    }
 
     if (this.gameState.mode === GameMode.PAUSED) {
       ctx.fillStyle = "rgba(10, 12, 16, 0.68)";
