@@ -8,9 +8,11 @@ export class OverworldScene {
     this.gameState = gameState;
     this.input = input;
     this.sceneManager = sceneManager;
+    this.level = 1;
     this.cove = new TidepoolCove(960, 540);
     this.hud = new Hud();
     this.levelComplete = false;
+    this.finaleFrictionTimer = 0;
     this.player = new Player(this.gameState.player, () => {
       this.gameState.roomFriction =
         this.gameState.roomFriction === RoomFriction.HIGH
@@ -22,16 +24,39 @@ export class OverworldScene {
     });
   }
 
+  startLevel(levelNumber) {
+    this.level = levelNumber;
+    this.cove = new TidepoolCove(960, 540);
+    this.gameState.resetForNewGame();
+    this.levelComplete = false;
+    this.finaleFrictionTimer = 0;
+
+    if (levelNumber === 2) {
+      this.cove.levelName = "Level 2: High-Pressure Finale";
+      this.cove.moonTideEddiesActive = true;
+      const [nodeA, nodeB] = this.cove.autoclaveRig.nodes;
+      nodeA.pressure = 82;
+      nodeB.pressure = 22;
+      nodeB.trays.forEach((t) => {
+        t.sealed = true;
+      });
+    }
+  }
+
   enter() {
     this.gameState.setMode(GameMode.PLAYING);
   }
 
   update(dt) {
-    if (this.levelComplete && this.input.wasPressed("KeyR")) {
-      this.cove = new TidepoolCove(960, 540);
-      this.gameState.resetForNewGame();
-      this.levelComplete = false;
-      return;
+    if (this.levelComplete) {
+      if (this.level === 1 && (this.input.wasPressed("KeyN") || this.input.wasPressed("Enter"))) {
+        this.startLevel(2);
+        return;
+      }
+      if (this.input.wasPressed("KeyR")) {
+        this.startLevel(this.level);
+        return;
+      }
     }
 
     if (this.input.wasPressed("Escape")) {
@@ -50,6 +75,17 @@ export class OverworldScene {
         this.gameState.roomFriction === RoomFriction.HIGH
           ? RoomFriction.ZERO
           : RoomFriction.HIGH;
+    }
+
+    if (this.level === 2 && !this.levelComplete) {
+      this.finaleFrictionTimer += dt;
+      if (this.finaleFrictionTimer >= 10) {
+        this.finaleFrictionTimer = 0;
+        this.gameState.roomFriction =
+          this.gameState.roomFriction === RoomFriction.HIGH
+            ? RoomFriction.ZERO
+            : RoomFriction.HIGH;
+      }
     }
 
     this.gameState.elapsedTime += dt;
@@ -100,7 +136,7 @@ export class OverworldScene {
       ctx.fillStyle = "#6ee7b7";
       ctx.font = "bold 26px Georgia, serif";
       ctx.textAlign = "center";
-      ctx.fillText("LEVEL 1 COMPLETE", width / 2, 236);
+      ctx.fillText(`LEVEL ${this.level} COMPLETE`, width / 2, 236);
 
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "14px 'Segoe UI', sans-serif";
@@ -108,7 +144,13 @@ export class OverworldScene {
 
       ctx.fillStyle = "#9fd3c7";
       ctx.font = "13px 'Segoe UI', sans-serif";
-      ctx.fillText("Press R to Replay Level 1", width / 2, 296);
+      ctx.fillText(
+        this.level === 1
+          ? "Press N / Enter for High-Pressure Finale  ·  R to Replay"
+          : "Press R to Replay High-Pressure Finale",
+        width / 2,
+        296
+      );
     }
 
     if (this.gameState.mode === GameMode.PAUSED) {
