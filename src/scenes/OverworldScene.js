@@ -1,6 +1,7 @@
 import { GameMode, RoomFriction } from "../engine/GameState.js";
 import { TidepoolCove } from "../world/TidepoolCove.js";
 import { Player } from "../entities/Player.js";
+import { Hud } from "../ui/Hud.js";
 
 export class OverworldScene {
   constructor({ gameState, input, sceneManager }) {
@@ -8,6 +9,7 @@ export class OverworldScene {
     this.input = input;
     this.sceneManager = sceneManager;
     this.cove = new TidepoolCove(960, 540);
+    this.hud = new Hud();
     this.player = new Player(this.gameState.player, () => {
       this.gameState.roomFriction =
         this.gameState.roomFriction === RoomFriction.HIGH
@@ -69,20 +71,8 @@ export class OverworldScene {
     // Player
     this.player.render(ctx);
 
-    // Minimal HUD
-    ctx.fillStyle = "rgba(13, 15, 20, 0.72)";
-    ctx.fillRect(24, 24, 380, 34);
-    ctx.fillStyle = "#f5ebd6";
-    ctx.font = "14px 'Segoe UI', sans-serif";
-    ctx.textAlign = "left";
-    const beat = Math.floor(this.gameState.chronographBeat) + 1;
-    const frictionLabel =
-      this.gameState.roomFriction === RoomFriction.ZERO ? "ZERO-FRICTION" : "HIGH-FRICTION";
-    ctx.fillText(
-      `Sheltered Cove  |  ${frictionLabel} (F)  |  Beat ${beat}/4`,
-      36,
-      46
-    );
+    // HUD
+    this.hud.render(ctx, { gameState: this.gameState, cove: this.cove });
 
     if (this.gameState.mode === GameMode.PAUSED) {
       ctx.fillStyle = "rgba(10, 12, 16, 0.68)";
