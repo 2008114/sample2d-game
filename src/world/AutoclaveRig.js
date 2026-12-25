@@ -17,8 +17,8 @@ export class AutoclaveRig {
         pressure: 45,
         valveIds: ["valve-1", "valve-2"],
         trays: [
-          { id: "A-1a", sealed: true },
-          { id: "A-1b", sealed: true },
+          { id: "A-1a", sealed: true, sterilization: 0, sterilized: false },
+          { id: "A-1b", sealed: true, sterilization: 0, sterilized: false },
         ],
       },
       {
@@ -32,8 +32,8 @@ export class AutoclaveRig {
         pressure: 45,
         valveIds: ["valve-3", "valve-4"],
         trays: [
-          { id: "B-2a", sealed: true },
-          { id: "B-2b", sealed: false },
+          { id: "B-2a", sealed: true, sterilization: 0, sterilized: false },
+          { id: "B-2b", sealed: false, sterilization: 0, sterilized: false },
         ],
       },
     ];
@@ -71,6 +71,18 @@ export class AutoclaveRig {
       }
 
       node.pressure = Math.max(0, Math.min(100, node.pressure + delta * dt));
+
+      // Sterilize sealed trays only when node is active and pressure is SAFE
+      if (node.active && this.getPressureStatus(node.pressure) === "SAFE") {
+        for (const tray of node.trays) {
+          if (tray.sealed && !tray.sterilized) {
+            tray.sterilization = Math.min(100, tray.sterilization + 18 * dt);
+            if (tray.sterilization >= 100) {
+              tray.sterilized = true;
+            }
+          }
+        }
+      }
     }
 
     // Equalize pressure slightly between connected active nodes
@@ -182,14 +194,31 @@ export class AutoclaveRig {
     // Sealed tray compartments (right side of housing)
     node.trays.forEach((tray, idx) => {
       const ty = -14 + idx * 16;
-      ctx.fillStyle = "#334155";
+      ctx.fillStyle = "#1e293b";
       ctx.fillRect(2, ty, 22, 12);
-      ctx.strokeStyle = tray.sealed ? "#5eead4" : "#fbbf24";
+
+      // Sterilization progress fill
+      if (tray.sealed && tray.sterilization > 0) {
+        ctx.fillStyle = tray.sterilized
+          ? "rgba(52, 211, 153, 0.55)"
+          : "rgba(94, 234, 212, 0.4)";
+        ctx.fillRect(2, ty, 22 * (tray.sterilization / 100), 12);
+      }
+
+      ctx.strokeStyle = tray.sterilized
+        ? "#34d399"
+        : tray.sealed
+          ? "#5eead4"
+          : "#fbbf24";
       ctx.lineWidth = 1.5;
       ctx.strokeRect(2, ty, 22, 12);
 
       // Seal latch dot
-      ctx.fillStyle = tray.sealed ? "#5eead4" : "#fbbf24";
+      ctx.fillStyle = tray.sterilized
+        ? "#34d399"
+        : tray.sealed
+          ? "#5eead4"
+          : "#fbbf24";
       ctx.fillRect(19, ty + 4, 3, 4);
     });
 
