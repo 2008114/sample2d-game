@@ -1,0 +1,140 @@
+export class AutoclaveRig {
+  constructor() {
+    this.nodes = [
+      {
+        id: "node-a",
+        x: 135,
+        y: 295,
+        width: 58,
+        height: 46,
+        label: "Autoclave A-1",
+        active: true,
+        trays: [
+          { id: "A-1a", sealed: true },
+          { id: "A-1b", sealed: true },
+        ],
+      },
+      {
+        id: "node-b",
+        x: 820,
+        y: 285,
+        width: 58,
+        height: 46,
+        label: "Autoclave B-2",
+        active: true,
+        trays: [
+          { id: "B-2a", sealed: true },
+          { id: "B-2b", sealed: false },
+        ],
+      },
+    ];
+  }
+
+  getInteractables() {
+    return this.nodes;
+  }
+
+  resolveCollisions(player, playerRadius) {
+    for (const node of this.nodes) {
+      const halfW = node.width / 2;
+      const halfH = node.height / 2;
+      const closestX = Math.max(node.x - halfW, Math.min(player.x, node.x + halfW));
+      const closestY = Math.max(node.y - halfH, Math.min(player.y, node.y + halfH));
+      const dx = player.x - closestX;
+      const dy = player.y - closestY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < playerRadius && dist > 0.0001) {
+        const push = playerRadius - dist;
+        player.x += (dx / dist) * push;
+        player.y += (dy / dist) * push;
+      }
+    }
+  }
+
+  render(ctx, time) {
+    this.#renderConduit(ctx, time);
+    for (const node of this.nodes) {
+      this.#renderNode(ctx, node, time);
+    }
+  }
+
+  #renderConduit(ctx, time) {
+    const [a, b] = this.nodes;
+    const bothActive = a.active && b.active;
+
+    ctx.save();
+    // Outer insulated pipe
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y + 10);
+    ctx.bezierCurveTo(a.x + 180, a.y + 95, b.x - 180, b.y + 95, b.x, b.y + 10);
+    ctx.stroke();
+
+    // Inner eddy flow line
+    ctx.strokeStyle = bothActive ? "rgba(94, 234, 212, 0.55)" : "rgba(148, 163, 184, 0.25)";
+    ctx.lineWidth = 4;
+    if (bothActive) {
+      ctx.setLineDash([12, 14]);
+      ctx.lineDashOffset = -time * 36;
+    }
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y + 10);
+    ctx.bezierCurveTo(a.x + 180, a.y + 95, b.x - 180, b.y + 95, b.x, b.y + 10);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  #renderNode(ctx, node, time) {
+    ctx.save();
+    ctx.translate(node.x, node.y);
+
+    // Stone mounting pad
+    ctx.fillStyle = "#3a404a";
+    ctx.fillRect(-node.width / 2 - 6, -node.height / 2 - 4, node.width + 12, node.height + 8);
+
+    // Autoclave chamber housing
+    ctx.fillStyle = "#9aa5b1";
+    ctx.fillRect(-node.width / 2, -node.height / 2, node.width, node.height);
+    ctx.strokeStyle = "#4b5563";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-node.width / 2, -node.height / 2, node.width, node.height);
+
+    // Eddy pressure port
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(-13, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Status LED
+    const blink = Math.sin(time * 3.5) > 0 ? "#6ee7b7" : "#34d399";
+    ctx.fillStyle = node.active ? blink : "#f87171";
+    ctx.beginPath();
+    ctx.arc(-13, -15, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sealed tray compartments (right side of housing)
+    node.trays.forEach((tray, idx) => {
+      const ty = -14 + idx * 16;
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(2, ty, 22, 12);
+      ctx.strokeStyle = tray.sealed ? "#5eead4" : "#fbbf24";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(2, ty, 22, 12);
+
+      // Seal latch dot
+      ctx.fillStyle = tray.sealed ? "#5eead4" : "#fbbf24";
+      ctx.fillRect(19, ty + 4, 3, 4);
+    });
+
+    // Label
+    ctx.fillStyle = "#e6eef2";
+    ctx.font = "11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(node.label, 0, node.height / 2 + 16);
+
+    ctx.restore();
+  }
+}

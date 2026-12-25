@@ -1,7 +1,11 @@
+import { AutoclaveRig } from "./AutoclaveRig.js";
+
 export class TidepoolCove {
   constructor(width = 960, height = 540) {
     this.width = width;
     this.height = height;
+    this.autoclaveRig = new AutoclaveRig();
+    this.autoclaveStations = this.autoclaveRig.getInteractables();
 
     // Shallow tidepools (wadeable)
     this.shallowPools = [
@@ -18,12 +22,6 @@ export class TidepoolCove {
       { x: 780, y: 165, radius: 34, submerged: false, moss: true },
       { x: 210, y: 410, radius: 26, submerged: false, moss: true },
       { x: 745, y: 420, radius: 32, submerged: true, moss: false },
-    ];
-
-    // Autoclave stations
-    this.autoclaveStations = [
-      { x: 135, y: 295, width: 54, height: 42, label: "Autoclave A-1", active: true },
-      { x: 820, y: 285, width: 54, height: 42, label: "Autoclave B-2", active: true },
     ];
 
     // Background decorations (kelp, starfish, shells, pebbles)
@@ -66,21 +64,7 @@ export class TidepoolCove {
       }
     }
 
-    for (const station of this.autoclaveStations) {
-      const halfW = station.width / 2;
-      const halfH = station.height / 2;
-      const closestX = Math.max(station.x - halfW, Math.min(player.x, station.x + halfW));
-      const closestY = Math.max(station.y - halfH, Math.min(player.y, station.y + halfH));
-      const dx = player.x - closestX;
-      const dy = player.y - closestY;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist < playerRadius && dist > 0.0001) {
-        const push = playerRadius - dist;
-        player.x += (dx / dist) * push;
-        player.y += (dy / dist) * push;
-      }
-    }
+    this.autoclaveRig.resolveCollisions(player, playerRadius);
   }
 
   render(ctx, time) {
@@ -88,7 +72,7 @@ export class TidepoolCove {
     this.#renderShallowPools(ctx, time);
     this.#renderDecorations(ctx, time);
     this.#renderRocks(ctx, time);
-    this.#renderAutoclaveStations(ctx, time);
+    this.autoclaveRig.render(ctx, time);
   }
 
   #renderCoveBase(ctx, time) {
@@ -269,44 +253,6 @@ export class TidepoolCove {
         ctx.arc(rock.x, rock.y, rock.radius + 4 + ripple, 0, Math.PI * 2);
         ctx.stroke();
       }
-
-      ctx.restore();
-    }
-  }
-
-  #renderAutoclaveStations(ctx, time) {
-    for (const st of this.autoclaveStations) {
-      ctx.save();
-      ctx.translate(st.x, st.y);
-
-      // Stone pad
-      ctx.fillStyle = "#3a404a";
-      ctx.fillRect(-st.width / 2 - 6, -st.height / 2 - 4, st.width + 12, st.height + 8);
-
-      // Autoclave chamber body
-      ctx.fillStyle = "#9aa5b1";
-      ctx.fillRect(-st.width / 2, -st.height / 2, st.width, st.height);
-      ctx.strokeStyle = "#4b5563";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-st.width / 2, -st.height / 2, st.width, st.height);
-
-      // Pressure door & gauge
-      ctx.fillStyle = "#2d3748";
-      ctx.beginPath();
-      ctx.arc(-8, 0, 11, 0, Math.PI * 2);
-      ctx.fill();
-
-      const blink = Math.sin(time * 3.5) > 0 ? "#6ee7b7" : "#34d399";
-      ctx.fillStyle = st.active ? blink : "#f87171";
-      ctx.beginPath();
-      ctx.arc(14, -8, 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Label
-      ctx.fillStyle = "#e6eef2";
-      ctx.font = "11px 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(st.label, 0, st.height / 2 + 16);
 
       ctx.restore();
     }
