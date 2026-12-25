@@ -33,7 +33,7 @@ export class Hud {
     ctx.font = "11px 'Segoe UI', sans-serif";
     const objective = allDone
       ? "Objective Complete: All sealed trays sterilized!"
-      : `Objective: Sterilize sealed trays (${sterilizedCount}/${allSealed.length}) · 30–75 PSI`;
+      : `${cove.levelName} · Sterilize trays (${sterilizedCount}/${allSealed.length}) · Calm Tide`;
     ctx.fillText(objective, 26, 54);
 
     // Top-right panel: Pressure Levels, Valve Status & Sterilization Progress

@@ -4,6 +4,8 @@ export class TidepoolCove {
   constructor(width = 960, height = 540) {
     this.width = width;
     this.height = height;
+    this.levelName = "Level 1: Sheltered Cove";
+    this.moonTideEddiesActive = false;
     this.autoclaveRig = new AutoclaveRig();
     this.frictionSwitch = {
       id: "friction-switch",
