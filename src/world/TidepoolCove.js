@@ -48,8 +48,17 @@ export class TidepoolCove {
     ];
   }
 
-  update(dt) {
+  update(dt, roomFriction = "HIGH_FRICTION") {
     this.autoclaveRig.update(dt);
+
+    if (roomFriction === "ZERO_FRICTION") {
+      for (const sf of this.starfish) {
+        sf.rotation += 0.45 * dt;
+      }
+      for (const s of this.shells) {
+        s.x += Math.sin(s.y * 0.05 + s.size) * 4 * dt;
+      }
+    }
   }
 
   resolveCollisions(player) {

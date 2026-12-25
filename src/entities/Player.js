@@ -1,3 +1,5 @@
+import { RoomFriction } from "../engine/GameState.js";
+
 export class Player {
   constructor(state) {
     this.state = state;
@@ -9,7 +11,7 @@ export class Player {
     this.interactionTimer = 0;
   }
 
-  update(dt, input, interactables = []) {
+  update(dt, input, interactables = [], roomFriction = RoomFriction.HIGH) {
     this.animTime += dt;
 
     if (this.interactionTimer > 0) {
@@ -39,14 +41,51 @@ export class Player {
       } else {
         this.state.facing = dy > 0 ? "down" : "up";
       }
+    }
 
-      this.state.x += dx * this.state.speed * dt;
-      this.state.y += dy * this.state.speed * dt;
+    if (roomFriction === RoomFriction.ZERO) {
+      // Zero-friction: momentum-based gliding
+      const accel = 420;
+      const maxSpeed = 260;
+      this.state.vx += dx * accel * dt;
+      this.state.vy += dy * accel * dt;
 
-      // Keep player inside the sheltered cove bounds
-      const margin = 32;
-      this.state.x = Math.max(margin, Math.min(960 - margin, this.state.x));
-      this.state.y = Math.max(96, Math.min(540 - margin, this.state.y));
+      const speed = Math.hypot(this.state.vx, this.state.vy);
+      if (speed > maxSpeed) {
+        this.state.vx = (this.state.vx / speed) * maxSpeed;
+        this.state.vy = (this.state.vy / speed) * maxSpeed;
+      }
+
+      // Very light drag so player glides
+      this.state.vx *= Math.pow(0.92, dt * 60);
+      this.state.vy *= Math.pow(0.92, dt * 60);
+
+      this.state.x += this.state.vx * dt;
+      this.state.y += this.state.vy * dt;
+    } else {
+      // High-friction: crisp, immediate stop
+      this.state.vx = dx * this.state.speed;
+      this.state.vy = dy * this.state.speed;
+      this.state.x += this.state.vx * dt;
+      this.state.y += this.state.vy * dt;
+    }
+
+    // Keep player inside the sheltered cove bounds
+    const margin = 32;
+    if (this.state.x < margin) {
+      this.state.x = margin;
+      if (roomFriction === RoomFriction.ZERO) this.state.vx *= -0.5;
+    } else if (this.state.x > 960 - margin) {
+      this.state.x = 960 - margin;
+      if (roomFriction === RoomFriction.ZERO) this.state.vx *= -0.5;
+    }
+
+    if (this.state.y < 96) {
+      this.state.y = 96;
+      if (roomFriction === RoomFriction.ZERO) this.state.vy *= -0.5;
+    } else if (this.state.y > 540 - margin) {
+      this.state.y = 540 - margin;
+      if (roomFriction === RoomFriction.ZERO) this.state.vy *= -0.5;
     }
 
     // Find nearest interactable in range or hovered by mouse
