@@ -85,12 +85,27 @@ export class AutoclaveRig {
       }
 
       node.pressure = Math.max(0, Math.min(100, node.pressure + delta * dt));
+    }
 
-      // Sterilize sealed trays only when node is active and pressure is SAFE
+    // Equalize pressure slightly between connected active nodes
+    const [a, b] = this.nodes;
+    const aSafe = a.active && this.getPressureStatus(a.pressure) === "SAFE";
+    const bSafe = b.active && this.getPressureStatus(b.pressure) === "SAFE";
+    this.isSynced = aSafe && bSafe;
+
+    if (a.active && b.active) {
+      const diff = (a.pressure - b.pressure) * 0.25 * dt;
+      a.pressure = Math.max(0, Math.min(100, a.pressure - diff));
+      b.pressure = Math.max(0, Math.min(100, b.pressure + diff));
+    }
+
+    // Sterilize sealed trays; synchronized nodes run at full rate (18%/s), single at 9%/s
+    const rate = this.isSynced ? 18 : 9;
+    for (const node of this.nodes) {
       if (node.active && this.getPressureStatus(node.pressure) === "SAFE") {
         for (const tray of node.trays) {
           if (tray.sealed && !tray.sterilized) {
-            tray.sterilization = Math.min(100, tray.sterilization + 18 * dt);
+            tray.sterilization = Math.min(100, tray.sterilization + rate * dt);
             if (tray.sterilization >= 100) {
               tray.sterilized = true;
               node.completionFlash = 1.2;
@@ -100,14 +115,6 @@ export class AutoclaveRig {
           }
         }
       }
-    }
-
-    // Equalize pressure slightly between connected active nodes
-    const [a, b] = this.nodes;
-    if (a.active && b.active) {
-      const diff = (a.pressure - b.pressure) * 0.25 * dt;
-      a.pressure = Math.max(0, Math.min(100, a.pressure - diff));
-      b.pressure = Math.max(0, Math.min(100, b.pressure + diff));
     }
   }
 
@@ -168,16 +175,30 @@ export class AutoclaveRig {
     ctx.stroke();
 
     // Inner eddy flow line
-    ctx.strokeStyle = bothActive ? "rgba(94, 234, 212, 0.55)" : "rgba(148, 163, 184, 0.25)";
+    ctx.strokeStyle = this.isSynced
+      ? "rgba(94, 234, 212, 0.85)"
+      : bothActive
+        ? "rgba(251, 191, 36, 0.45)"
+        : "rgba(148, 163, 184, 0.25)";
     ctx.lineWidth = 4;
     if (bothActive) {
       ctx.setLineDash([12, 14]);
-      ctx.lineDashOffset = -time * 36;
+      ctx.lineDashOffset = -time * (this.isSynced ? 48 : 24);
     }
     ctx.beginPath();
     ctx.moveTo(a.x, a.y + 10);
     ctx.bezierCurveTo(a.x + 180, a.y + 95, b.x - 180, b.y + 95, b.x, b.y + 10);
     ctx.stroke();
+
+    // Sync status badge at conduit midpoint
+    const midX = (a.x + b.x) / 2;
+    const midY = (a.y + b.y) / 2 + 64;
+    ctx.fillStyle = "rgba(13, 15, 20, 0.78)";
+    ctx.fillRect(midX - 58, midY - 11, 116, 20);
+    ctx.fillStyle = this.isSynced ? "#5eead4" : "#fbbf24";
+    ctx.font = "bold 10px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(this.isSynced ? "EDDY SYNCED (2x)" : "UNSYNCED (1x)", midX, midY + 3);
     ctx.restore();
   }
 
