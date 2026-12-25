@@ -1,3 +1,8 @@
+export const PRESSURE_LIMITS = Object.freeze({
+  MIN_SAFE: 30,
+  MAX_SAFE: 75,
+});
+
 export class AutoclaveRig {
   constructor() {
     this.nodes = [
@@ -38,6 +43,12 @@ export class AutoclaveRig {
       { id: "valve-3", type: "valve", x: 777, y: 245, width: 24, height: 24, label: "Valve V-3", angle: 0, active: false },
       { id: "valve-4", type: "valve", x: 863, y: 245, width: 24, height: 24, label: "Valve V-4", angle: Math.PI / 2, active: true },
     ];
+  }
+
+  getPressureStatus(pressure) {
+    if (pressure < PRESSURE_LIMITS.MIN_SAFE) return "LOW";
+    if (pressure > PRESSURE_LIMITS.MAX_SAFE) return "HIGH";
+    return "SAFE";
   }
 
   getInteractables() {
@@ -143,10 +154,23 @@ export class AutoclaveRig {
     ctx.strokeRect(-node.width / 2, -node.height / 2, node.width, node.height);
 
     // Eddy pressure port
+    const status = this.getPressureStatus(node.pressure);
     ctx.fillStyle = "#1e293b";
     ctx.beginPath();
     ctx.arc(-13, 0, 10, 0, Math.PI * 2);
     ctx.fill();
+
+    if (status !== "SAFE") {
+      const pulse = 0.45 + Math.sin(time * 6) * 0.35;
+      ctx.strokeStyle =
+        status === "HIGH"
+          ? `rgba(248, 113, 113, ${pulse})`
+          : `rgba(251, 191, 36, ${pulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-13, 0, 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Status LED
     const blink = Math.sin(time * 3.5) > 0 ? "#6ee7b7" : "#34d399";
@@ -175,18 +199,29 @@ export class AutoclaveRig {
     ctx.textAlign = "center";
     ctx.fillText(node.label, 0, node.height / 2 + 16);
 
-    // Pressure bar
-    const barW = 54;
+    // Pressure bar with safe-zone markers
+    const barW = 58;
     const barH = 6;
+    const barX = -barW / 2;
+    const barY = node.height / 2 + 22;
     const ratio = node.pressure / 100;
-    ctx.fillStyle = "#1e293b";
-    ctx.fillRect(-barW / 2, node.height / 2 + 22, barW, barH);
-    ctx.fillStyle = ratio > 0.8 ? "#f87171" : ratio > 0.4 ? "#5eead4" : "#fbbf24";
-    ctx.fillRect(-barW / 2, node.height / 2 + 22, barW * ratio, barH);
+    const statusColor =
+      status === "HIGH" ? "#f87171" : status === "LOW" ? "#fbbf24" : "#5eead4";
 
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "10px 'Segoe UI', sans-serif";
-    ctx.fillText(`${Math.round(node.pressure)} PSI`, 0, node.height / 2 + 40);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = statusColor;
+    ctx.fillRect(barX, barY, barW * ratio, barH);
+
+    // Min/Max safe limit ticks
+    ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+    ctx.fillRect(barX + barW * (PRESSURE_LIMITS.MIN_SAFE / 100), barY - 1, 1.5, barH + 2);
+    ctx.fillRect(barX + barW * (PRESSURE_LIMITS.MAX_SAFE / 100), barY - 1, 1.5, barH + 2);
+
+    // PSI & status badge
+    ctx.fillStyle = statusColor;
+    ctx.font = "bold 10px 'Segoe UI', sans-serif";
+    ctx.fillText(`${Math.round(node.pressure)} PSI · ${status}`, 0, node.height / 2 + 40);
 
     ctx.restore();
   }
