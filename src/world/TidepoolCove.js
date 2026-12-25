@@ -1,0 +1,314 @@
+export class TidepoolCove {
+  constructor(width = 960, height = 540) {
+    this.width = width;
+    this.height = height;
+
+    // Shallow tidepools (wadeable)
+    this.shallowPools = [
+      { x: 250, y: 240, rx: 125, ry: 78, depth: 0.45, phase: 0.0 },
+      { x: 640, y: 215, rx: 140, ry: 85, depth: 0.5, phase: 1.7 },
+      { x: 470, y: 395, rx: 175, ry: 72, depth: 0.4, phase: 3.1 },
+    ];
+
+    // Underwater & half-submerged rocks (solid obstacles)
+    this.rocks = [
+      { x: 150, y: 155, radius: 30, submerged: true, moss: true },
+      { x: 365, y: 170, radius: 24, submerged: true, moss: false },
+      { x: 560, y: 315, radius: 28, submerged: true, moss: true },
+      { x: 780, y: 165, radius: 34, submerged: false, moss: true },
+      { x: 210, y: 410, radius: 26, submerged: false, moss: true },
+      { x: 745, y: 420, radius: 32, submerged: true, moss: false },
+    ];
+
+    // Autoclave stations
+    this.autoclaveStations = [
+      { x: 135, y: 295, width: 54, height: 42, label: "Autoclave A-1", active: true },
+      { x: 820, y: 285, width: 54, height: 42, label: "Autoclave B-2", active: true },
+    ];
+
+    // Background decorations (kelp, starfish, shells, pebbles)
+    this.kelp = [
+      { x: 95, y: 190, height: 34, phase: 0.2 },
+      { x: 112, y: 205, height: 26, phase: 1.1 },
+      { x: 310, y: 285, height: 30, phase: 2.3 },
+      { x: 690, y: 255, height: 36, phase: 0.8 },
+      { x: 708, y: 268, height: 24, phase: 1.9 },
+      { x: 520, y: 430, height: 28, phase: 2.9 },
+    ];
+
+    this.starfish = [
+      { x: 285, y: 215, size: 9, color: "#e07a5f", rotation: 0.3 },
+      { x: 605, y: 245, size: 8, color: "#f2a65a", rotation: 1.1 },
+      { x: 435, y: 415, size: 10, color: "#e07a5f", rotation: 2.0 },
+    ];
+
+    this.shells = [
+      { x: 185, y: 345, size: 6, color: "#e9dfd1" },
+      { x: 495, y: 195, size: 5, color: "#d8cbb8" },
+      { x: 670, y: 370, size: 7, color: "#e9dfd1" },
+      { x: 350, y: 345, size: 5, color: "#cfc0aa" },
+    ];
+  }
+
+  resolveCollisions(player) {
+    const playerRadius = Math.min(player.width, player.height) * 0.42;
+
+    for (const rock of this.rocks) {
+      const dx = player.x - rock.x;
+      const dy = player.y - rock.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = playerRadius + rock.radius;
+
+      if (dist < minDist && dist > 0.0001) {
+        const push = minDist - dist;
+        player.x += (dx / dist) * push;
+        player.y += (dy / dist) * push;
+      }
+    }
+
+    for (const station of this.autoclaveStations) {
+      const halfW = station.width / 2;
+      const halfH = station.height / 2;
+      const closestX = Math.max(station.x - halfW, Math.min(player.x, station.x + halfW));
+      const closestY = Math.max(station.y - halfH, Math.min(player.y, station.y + halfH));
+      const dx = player.x - closestX;
+      const dy = player.y - closestY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < playerRadius && dist > 0.0001) {
+        const push = playerRadius - dist;
+        player.x += (dx / dist) * push;
+        player.y += (dy / dist) * push;
+      }
+    }
+  }
+
+  render(ctx, time) {
+    this.#renderCoveBase(ctx, time);
+    this.#renderShallowPools(ctx, time);
+    this.#renderDecorations(ctx, time);
+    this.#renderRocks(ctx, time);
+    this.#renderAutoclaveStations(ctx, time);
+  }
+
+  #renderCoveBase(ctx, time) {
+    // Deep cove water & sandy seabed gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, this.height);
+    bg.addColorStop(0, "#102836");
+    bg.addColorStop(0.35, "#163b48");
+    bg.addColorStop(1, "#1e4b52");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // Sheltered cove cliff walls framing top & sides
+    ctx.fillStyle = "#2b303a";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(this.width, 0);
+    ctx.lineTo(this.width, 110);
+    ctx.quadraticCurveTo(830, 85, 710, 95);
+    ctx.quadraticCurveTo(480, 62, 260, 92);
+    ctx.quadraticCurveTo(120, 80, 0, 115);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cliff rim highlight
+    ctx.strokeStyle = "#48505e";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Sandy cove floor
+    ctx.fillStyle = "rgba(194, 174, 134, 0.16)";
+    ctx.beginPath();
+    ctx.ellipse(this.width / 2, this.height * 0.56, 410, 195, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle animated water caustics
+    ctx.save();
+    ctx.strokeStyle = "rgba(148, 226, 220, 0.08)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const y = 135 + i * 68 + Math.sin(time * 0.9 + i) * 6;
+      ctx.beginPath();
+      ctx.moveTo(50, y);
+      ctx.bezierCurveTo(280, y - 14, 620, y + 14, this.width - 50, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  #renderShallowPools(ctx, time) {
+    for (const pool of this.shallowPools) {
+      ctx.save();
+
+      // Pool basin shadow
+      ctx.fillStyle = "rgba(10, 32, 42, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(pool.x, pool.y + 4, pool.rx + 8, pool.ry + 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Translucent turquoise shallow water
+      const grad = ctx.createRadialGradient(
+        pool.x - pool.rx * 0.2,
+        pool.y - pool.ry * 0.2,
+        12,
+        pool.x,
+        pool.y,
+        pool.rx
+      );
+      grad.addColorStop(0, "rgba(86, 207, 201, 0.42)");
+      grad.addColorStop(1, "rgba(32, 118, 128, 0.28)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(pool.x, pool.y, pool.rx, pool.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Animated tidepool ripple ring
+      const pulse = (Math.sin(time * 1.6 + pool.phase) + 1) * 0.5;
+      ctx.strokeStyle = `rgba(186, 245, 240, ${0.18 + pulse * 0.18})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(
+        pool.x,
+        pool.y,
+        pool.rx * (0.65 + pulse * 0.22),
+        pool.ry * (0.65 + pulse * 0.22),
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  #renderDecorations(ctx, time) {
+    // Shells
+    for (const s of this.shells) {
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI);
+      ctx.fill();
+    }
+
+    // Starfish
+    for (const sf of this.starfish) {
+      ctx.save();
+      ctx.translate(sf.x, sf.y);
+      ctx.rotate(sf.rotation);
+      ctx.fillStyle = sf.color;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const angle = (i * Math.PI * 2) / 5;
+        const innerAngle = angle + Math.PI / 5;
+        const ox = Math.cos(angle) * sf.size;
+        const oy = Math.sin(angle) * sf.size;
+        const ix = Math.cos(innerAngle) * (sf.size * 0.42);
+        const iy = Math.sin(innerAngle) * (sf.size * 0.42);
+        if (i === 0) ctx.moveTo(ox, oy);
+        else ctx.lineTo(ox, oy);
+        ctx.lineTo(ix, iy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Swaying kelp
+    for (const k of this.kelp) {
+      const sway = Math.sin(time * 2.1 + k.phase) * 7;
+      ctx.save();
+      ctx.strokeStyle = "#3f8f6e";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(k.x, k.y);
+      ctx.quadraticCurveTo(k.x + sway * 0.6, k.y - k.height * 0.5, k.x + sway, k.y - k.height);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  #renderRocks(ctx, time) {
+    for (const rock of this.rocks) {
+      ctx.save();
+
+      // Drop shadow
+      ctx.fillStyle = "rgba(8, 18, 24, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(rock.x + 3, rock.y + rock.radius * 0.55, rock.radius * 0.95, rock.radius * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rock body
+      ctx.fillStyle = rock.submerged ? "#3b5663" : "#59616b";
+      ctx.beginPath();
+      ctx.arc(rock.x, rock.y, rock.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Highlight
+      ctx.fillStyle = rock.submerged ? "#4f7282" : "#76808c";
+      ctx.beginPath();
+      ctx.arc(rock.x - rock.radius * 0.25, rock.y - rock.radius * 0.25, rock.radius * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Moss / algae patch
+      if (rock.moss) {
+        ctx.fillStyle = "#4c8a66";
+        ctx.beginPath();
+        ctx.arc(rock.x + rock.radius * 0.2, rock.y - rock.radius * 0.3, rock.radius * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Waterline ring for submerged rocks
+      if (rock.submerged) {
+        const ripple = Math.sin(time * 2 + rock.x) * 2;
+        ctx.strokeStyle = "rgba(170, 238, 232, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rock.x, rock.y, rock.radius + 4 + ripple, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  #renderAutoclaveStations(ctx, time) {
+    for (const st of this.autoclaveStations) {
+      ctx.save();
+      ctx.translate(st.x, st.y);
+
+      // Stone pad
+      ctx.fillStyle = "#3a404a";
+      ctx.fillRect(-st.width / 2 - 6, -st.height / 2 - 4, st.width + 12, st.height + 8);
+
+      // Autoclave chamber body
+      ctx.fillStyle = "#9aa5b1";
+      ctx.fillRect(-st.width / 2, -st.height / 2, st.width, st.height);
+      ctx.strokeStyle = "#4b5563";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-st.width / 2, -st.height / 2, st.width, st.height);
+
+      // Pressure door & gauge
+      ctx.fillStyle = "#2d3748";
+      ctx.beginPath();
+      ctx.arc(-8, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      const blink = Math.sin(time * 3.5) > 0 ? "#6ee7b7" : "#34d399";
+      ctx.fillStyle = st.active ? blink : "#f87171";
+      ctx.beginPath();
+      ctx.arc(14, -8, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Label
+      ctx.fillStyle = "#e6eef2";
+      ctx.font = "11px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(st.label, 0, st.height / 2 + 16);
+
+      ctx.restore();
+    }
+  }
+}

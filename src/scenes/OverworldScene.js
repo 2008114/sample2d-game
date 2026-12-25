@@ -1,16 +1,12 @@
 import { GameMode } from "../engine/GameState.js";
+import { TidepoolCove } from "../world/TidepoolCove.js";
 
 export class OverworldScene {
   constructor({ gameState, input, sceneManager }) {
     this.gameState = gameState;
     this.input = input;
     this.sceneManager = sceneManager;
-
-    this.landmarks = [
-      { x: 480, y: 270, radius: 42, label: "Chronograph Sundial", color: "#e2b76c" },
-      { x: 200, y: 150, radius: 28, label: "Bass Marimba", color: "#c88a4b" },
-      { x: 760, y: 390, radius: 28, label: "Treble Marimba", color: "#9fd3c7" },
-    ];
+    this.cove = new TidepoolCove(960, 540);
   }
 
   enter() {
@@ -55,64 +51,20 @@ export class OverworldScene {
       player.x += dx * player.speed * dt;
       player.y += dy * player.speed * dt;
 
-      // Keep player inside the courtyard bounds
+      // Keep player inside the sheltered cove bounds
       const margin = 32;
       player.x = Math.max(margin, Math.min(960 - margin, player.x));
-      player.y = Math.max(margin + 28, Math.min(540 - margin, player.y));
+      player.y = Math.max(96, Math.min(540 - margin, player.y));
+
+      this.cove.resolveCollisions(player);
     }
   }
 
   render(ctx) {
     const { width, height } = ctx.canvas;
 
-    // Courtyard floor
-    ctx.fillStyle = "#1b222c";
-    ctx.fillRect(0, 0, width, height);
-
-    // Subtle stone tile grid
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
-    ctx.lineWidth = 1;
-    const tileSize = 48;
-    for (let x = 0; x <= width; x += tileSize) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= height; y += tileSize) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
-
-    // Courtyard border
-    ctx.strokeStyle = "#4c4337";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(18, 18, width - 36, height - 36);
-
-    // Landmarks
-    for (const lm of this.landmarks) {
-      ctx.save();
-      ctx.fillStyle = lm.color;
-      ctx.globalAlpha = 0.2;
-      ctx.beginPath();
-      ctx.arc(lm.x, lm.y, lm.radius + 8, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = lm.color;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(lm.x, lm.y, lm.radius, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.fillStyle = "#d8cfc0";
-      ctx.font = "12px 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(lm.label, lm.x, lm.y + lm.radius + 18);
-      ctx.restore();
-    }
+    // Sheltered cove tidepool environment
+    this.cove.render(ctx, this.gameState.elapsedTime);
 
     // Player
     const p = this.gameState.player;
@@ -137,7 +89,7 @@ export class OverworldScene {
     ctx.font = "14px 'Segoe UI', sans-serif";
     ctx.textAlign = "left";
     const beat = Math.floor(this.gameState.chronographBeat) + 1;
-    ctx.fillText(`Courtyard  |  Beat ${beat}/4  |  ESC: Pause`, 36, 46);
+    ctx.fillText(`Sheltered Cove  |  Beat ${beat}/4  |  ESC: Pause`, 36, 46);
 
     if (this.gameState.mode === GameMode.PAUSED) {
       ctx.fillStyle = "rgba(10, 12, 16, 0.68)";
