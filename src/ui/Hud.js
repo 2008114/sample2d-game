@@ -60,6 +60,22 @@ export class Hud {
     ctx.font = "11px 'Segoe UI', sans-serif";
     ctx.fillText(`Valves: ${valveSummary}`, 624, 54);
 
+    // Bottom tutorial strip
+    ctx.fillStyle = "rgba(13, 15, 20, 0.78)";
+    ctx.fillRect(16, 492, 928, 36);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(16, 492, 928, 36);
+
+    ctx.fillStyle = "#f5ebd6";
+    ctx.font = "11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      "Tutorial: [WASD/Arrows] Move  ·  [E / Click] Rotate Valves & Toggle Nodes  ·  Keep A-1 & B-2 at 30–75 PSI (SAFE) to sterilize trays  ·  [F / Switch] Toggle Friction",
+      480,
+      514
+    );
+
     ctx.restore();
   }
 }
