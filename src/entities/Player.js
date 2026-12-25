@@ -49,11 +49,20 @@ export class Player {
       this.state.y = Math.max(96, Math.min(540 - margin, this.state.y));
     }
 
-    // Find nearest interactable in range
+    // Find nearest interactable in range or hovered by mouse
     this.activePrompt = this.#findNearestInteractable(interactables);
+    const hovered = this.#findHoveredInteractable(interactables, input.mouse);
 
-    // Handle interaction input
-    if (this.activePrompt && (input.wasPressed("KeyE") || input.wasPressed("Space"))) {
+    // Handle keyboard or mouse interaction input
+    if (hovered && input.wasClicked()) {
+      const dist = Math.hypot(this.state.x - hovered.x, this.state.y - hovered.y);
+      if (dist <= this.interactRange * 1.5) {
+        this.#interactWith(hovered);
+      } else {
+        this.interactionMessage = `Move closer to ${hovered.label}`;
+        this.interactionTimer = 1.6;
+      }
+    } else if (this.activePrompt && (input.wasPressed("KeyE") || input.wasPressed("Space"))) {
       this.#interactWith(this.activePrompt);
     }
   }
@@ -71,6 +80,22 @@ export class Player {
     }
 
     return nearest;
+  }
+
+  #findHoveredInteractable(interactables, mouse) {
+    for (const item of interactables) {
+      const halfW = (item.width || 40) / 2 + 6;
+      const halfH = (item.height || 40) / 2 + 6;
+      if (
+        mouse.x >= item.x - halfW &&
+        mouse.x <= item.x + halfW &&
+        mouse.y >= item.y - halfH &&
+        mouse.y <= item.y + halfH
+      ) {
+        return item;
+      }
+    }
+    return null;
   }
 
   #interactWith(target) {

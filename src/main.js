@@ -8,7 +8,7 @@ const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
 const gameState = new GameState();
-const input = new Input(window);
+const input = new Input(window, canvas);
 const sceneManager = new SceneManager();
 
 sceneManager.register("title", new TitleScene({ gameState, input, sceneManager }));
